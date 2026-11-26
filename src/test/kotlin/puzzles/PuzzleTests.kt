@@ -118,6 +118,6 @@ class PuzzleTests {
 
     @Test
     fun `Crossnumber 23`() {
-        CROSSNUMBER_23.solve().digitsFromRow(6)?.joinToString("") shouldBe "7198264305"
+        CROSSNUMBER_23.solve().digitsFromRow(6)?.joinToString("") shouldBe "7169052483"
     }
 }

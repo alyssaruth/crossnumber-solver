@@ -322,7 +322,7 @@ data class Crossnumber(
     }
 
     fun digitsFromRow(rowNumber: Int): List<Int>? {
-        val squares = digitMap.filter { it.key.y == rowNumber }.values
+        val squares = digitMap.entries.filter { it.key.y == rowNumber }.sortedBy { it.key.x }.map { it.value }
         if (squares.any { it.size > 1 }) {
             return null
         }
