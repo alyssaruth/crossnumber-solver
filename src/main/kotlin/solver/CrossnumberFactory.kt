@@ -54,7 +54,7 @@ fun factoryCrossnumber(
         baseLoopThreshold = baseLoopThreshold)
 }
 
-private fun initialiseDigitMap(solutions: List<Word>): DigitMap {
+fun initialiseDigitMap(solutions: Collection<Word>): DigitMap {
     val allPoints = solutions.flatMap { it.squares }.toSet()
     val leadingSpaces = solutions.map { it.squares.first() }.toSet()
     val nonLeadingSpaces = allPoints - leadingSpaces

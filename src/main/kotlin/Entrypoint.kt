@@ -22,6 +22,7 @@ import puzzles.CROSSNUMBER_8
 import puzzles.CROSSNUMBER_9
 import puzzles.solveCrossnumber14
 import puzzles.solveCrossnumber21
+import puzzles.solveCrossnumber24
 import solver.Crossnumber
 import kotlin.system.exitProcess
 
@@ -49,6 +50,7 @@ private val puzzles = mapOf<String, () -> Crossnumber>(
     "21" to ::solveCrossnumber21,
     "22" to CROSSNUMBER_22::solve,
     "23" to CROSSNUMBER_23::solve,
+    "24" to ::solveCrossnumber24,
 )
 
 fun main(args: Array<String>) {

@@ -4,6 +4,9 @@ data class Point(val x: Int, val y: Int)
 
 operator fun Point.plus(other: Point) = Point(x + other.x, y + other.y)
 operator fun Point.minus(other: Point) = Point(x - other.x, y - other.y)
+operator fun Point.rangeTo(other: Point) = (x..other.x).flatMap { x ->
+    (y..other.y).map { y -> Point(x, y) }
+}
 
 const val BLACK = "#"
 const val WHITE = "."
@@ -18,7 +21,7 @@ fun parseGrid(gridStr: String): Grid {
     return Grid(mapOf(*pairs.toTypedArray()))
 }
 
-class Grid(private val pointMap: Map<Point, String>) {
+class Grid(val pointMap: Map<Point, String>) {
     private val xMax = pointMap.keys.maxOf { it.x }
     private val yMax = pointMap.keys.maxOf { it.y }
 

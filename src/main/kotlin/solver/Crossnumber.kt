@@ -24,11 +24,11 @@ data class Crossnumber(
     val solutions: Map<ClueId, ISolution>,
     val digitReducers: List<DigitReducerConstructor>,
     val globalClues: List<GlobalClue>,
-    val baseLoopThreshold: Long,
+    val baseLoopThreshold: Long = RAM_THRESHOLD,
     val loopThreshold: Long = baseLoopThreshold,
-    val allowFallbackTactics: Boolean,
+    val allowFallbackTactics: Boolean = true,
     val creationTime: Long = System.currentTimeMillis(),
-    val guessThreshold: Int,
+    val guessThreshold: Int = 25,
 ) {
     fun solve(): Crossnumber = solve(1)
 
