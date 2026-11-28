@@ -1,5 +1,8 @@
 package puzzles
 
+import logging.completionString
+import logging.dumpFailureInfo
+import maths.Operation
 import solver.ClueId
 import solver.Crossnumber
 import solver.Grid
@@ -7,8 +10,12 @@ import solver.PendingSolution
 import solver.Point
 import solver.Word
 import solver.clue.emptyClue
+import solver.clue.isEqualTo
+import solver.clue.simpleClue
 import solver.initialiseDigitMap
 import solver.rangeTo
+import kotlin.collections.component1
+import kotlin.collections.component2
 
 /**
  * https://chalkdustmagazine.com/regulars/crossnumber/prize-crossnumber-issue-24/
@@ -17,8 +24,115 @@ fun main() {
     solveCrossnumber24()
 }
 
-fun solveCrossnumber24(): Crossnumber {
-    throw RuntimeException("Not implemented yet")
+private val potentialOperations = listOf('1', '2', '3', '4')
+
+fun solveCrossnumber24(): Long? {
+    val (opAssignments, crossnumber) = CROSSNUMBER_24.iterateCrossnumber24()
+    val finalColumn = crossnumber.digitsFromColumn(8)!!.joinToString("")
+
+    val possibilities = finalColumn
+        .forEachPotentialOperation()
+        .filter { opAssignments.getValue(it.digitReplaced) == it.op }
+        .map { it.result }
+        .distinct()
+
+    if (possibilities.size > 1) {
+        println("Multiple answers: $possibilities")
+        return null
+    } else {
+        println(possibilities.first())
+        return possibilities.first()
+    }
+}
+
+private tailrec fun Crossnumber.iterateCrossnumber24(
+    candidates: Map<ClueId, List<ClueCandidate24>> = initialCandidates(),
+    opAssignments: Map<Char, List<Operation>> = initialOpAssignments(),
+): Pair<Map<Char, Operation>, Crossnumber> {
+    val crossnumber = this.solve(log = false)
+    println(crossnumber.completionString())
+
+    val filteredAssignments = restrictAssignments(candidates, opAssignments)
+    val filteredCandidates = filterCandidates(crossnumber, candidates, filteredAssignments)
+
+    val solvedKeys = filteredCandidates.filter { (_, candidates) -> candidates.size == 1 }.keys
+
+    return if (crossnumber.isSolved()) {
+        filteredAssignments.mapValues { it.value.first() } to crossnumber
+    } else if (solvedKeys.isEmpty()) {
+        println("*****************************")
+        println("Failed, left with:")
+        println(filteredCandidates.forEach(::println))
+        println(filteredAssignments)
+        crossnumber.dumpFailureInfo()
+        filteredAssignments.mapValues { it.value.first() } to crossnumber
+    } else {
+        val newCrossnumber =
+            filteredCandidates.entries.fold(crossnumber) { currentCrossnumber, (clueId, clueCandidates) ->
+                val options = clueCandidates.map { it.result!! }
+                currentCrossnumber.addClue(clueId, simpleClue { options.contains(it) } )
+            }
+
+        val newClues = filteredCandidates - solvedKeys
+        println("--------------------------------------------")
+        println("Substituted ${solvedKeys.size} clues, ${newClues.size} remaining")
+        newCrossnumber.iterateCrossnumber24( newClues, filteredAssignments)
+    }
+}
+
+private fun initialCandidates() = clueMetadata
+    .filter { it.value.clue != null }
+    .mapValues { (_, meta) -> initialOptions(meta.clue!!, meta.squares.size) }
+
+private fun initialOpAssignments() = potentialOperations.associateWith { Operation.entries }
+
+private fun filterCandidates(crossnumber: Crossnumber, clueCandidates: Map<ClueId, List<ClueCandidate24>>, possibleAssignments: Map<Char, List<Operation>>): Map<ClueId, List<ClueCandidate24>> =
+    clueCandidates.mapValues { (clueId, candidates) ->
+        val gridOptions = crossnumber.partialSolutions().getValue(clueId).possibilities
+        val filtered = candidates.filter { possibleAssignments.getValue(it.digitReplaced).contains(it.op) &&
+                gridOptions.contains(it.result)
+        }
+
+        if (filtered.size < candidates.size) {
+            println("$clueId: Filtered from ${candidates.size} -> ${filtered.size}")
+        }
+        filtered
+    }
+
+private fun initialOptions(clue: String, length: Int): List<ClueCandidate24> {
+    val raw = clue.forEachPotentialOperation()
+
+    return raw.filter { it.result != null && it.result > 0 && it.result.toString().length == length }
+}
+
+private fun String.forEachPotentialOperation() =
+    flatMapIndexed { ix, c ->
+        if (potentialOperations.contains(c) && ix > 0 && ix < length - 1) {
+            Operation.entries.map { op ->
+                ClueCandidate24(c, op, substring(0, ix).toLong() to substring(ix + 1, length).toLong())
+            }
+        } else {
+            emptyList()
+        }
+    }
+
+private fun restrictAssignments(clueCandidates: Map<ClueId, List<ClueCandidate24>>, possibleAssignments: Map<Char, List<Operation>>): Map<Char, List<Operation>> {
+    val fixedDigitClues = clueCandidates.filter { (_, candidates) -> candidates.map { it.digitReplaced }.distinct().size == 1 }
+
+    val filtered = fixedDigitClues.values.fold(possibleAssignments) { filteredAssignments, clueCandidates ->
+        val digit = clueCandidates.first().digitReplaced
+        val possibleOperations = clueCandidates.map { it.op }.distinct()
+        val current = filteredAssignments.getValue(digit)
+
+        filteredAssignments + (digit to current.filter(possibleOperations::contains))
+    }
+
+    val solvedOperations = filtered.values.filter { it.size == 1 }.flatten()
+    return filtered.mapValues { if (it.value.size == 1) it.value else it.value.filterNot(solvedOperations::contains) }
+}
+
+private data class ClueCandidate24(val digitReplaced: Char, val op: Operation, val parts: Pair<Long, Long>) {
+    val result = op.fn(parts.first, parts.second)
 }
 
 private data class ClueMeta(val clue: String?, val squares: List<Point>)

@@ -23,10 +23,9 @@ import puzzles.CROSSNUMBER_9
 import puzzles.solveCrossnumber14
 import puzzles.solveCrossnumber21
 import puzzles.solveCrossnumber24
-import solver.Crossnumber
 import kotlin.system.exitProcess
 
-private val puzzles = mapOf<String, () -> Crossnumber>(
+private val puzzles = mapOf<String, () -> Any?>(
     "1" to CROSSNUMBER_1::solve,
     "2" to CROSSNUMBER_2::solve,
     "3" to CROSSNUMBER_3::solve,

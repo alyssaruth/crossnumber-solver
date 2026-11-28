@@ -8,6 +8,7 @@ import logging.red
 import logging.timeTakenString
 import solver.clue.AsyncEqualToClue
 import solver.clue.BaseClue
+import solver.clue.plus
 import solver.digitReducer.DigitReducerConstructor
 
 typealias Clue = (candidate: Long) -> Boolean
@@ -307,6 +308,13 @@ data class Crossnumber(
         return replaceSolution(clueId, PartialSolution(existing.squares, existing.clue, possibilities))
     }
 
+    fun addClue(clueId: ClueId, clueConstructor: ClueConstructor): Crossnumber {
+        val current = partialSolutions().getValue(clueId)
+        val new = current.copy(clue = current.clue + clueConstructor)
+
+        return replaceSolution(clueId, new)
+    }
+
     fun replaceSolution(clueId: ClueId, solution: ISolution): Crossnumber =
         copy(solutions = solutions + (clueId to solution))
 
@@ -323,6 +331,15 @@ data class Crossnumber(
 
     fun digitsFromRow(rowNumber: Int): List<Int>? {
         val squares = digitMap.entries.filter { it.key.y == rowNumber }.sortedBy { it.key.x }.map { it.value }
+        if (squares.any { it.size > 1 }) {
+            return null
+        }
+
+        return squares.map { it.first() }
+    }
+
+    fun digitsFromColumn(columnNumber: Int): List<Int>? {
+        val squares = digitMap.entries.filter { it.key.x == columnNumber }.sortedBy { it.key.y }.map { it.value }
         if (squares.any { it.size > 1 }) {
             return null
         }

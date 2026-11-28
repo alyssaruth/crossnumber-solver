@@ -2,6 +2,17 @@ package maths
 
 import solver.Clue
 
+enum class Operation(
+    val desc: String,
+    val estimateFn: (Long, Long) -> Long,
+    val fn: (Long, Long) -> Long? = estimateFn
+) {
+    PLUS("+", Long::plus),
+    MINUS("-", Long::minus),
+    MULTIPLY("x", Long::times),
+    DIVIDE("/", Long::div, ::wholeDiv);
+}
+
 fun wholeDiv(x: Long, y: Long) = if (isMultipleOf(y)(x)) x / y else null
 
 fun isMultipleOf(divisor: Long): Clue = { value -> divisor != 0L && value % divisor == 0L }

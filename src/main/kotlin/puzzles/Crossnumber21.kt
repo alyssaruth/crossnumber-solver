@@ -2,6 +2,7 @@ package puzzles
 
 import logging.completionString
 import logging.dumpFailureInfo
+import maths.Operation
 import maths.isMultipleOf
 import maths.wholeDiv
 import solver.ClueConstructor
@@ -51,14 +52,8 @@ private fun substituteCandidate(crossnumber: Crossnumber, clueId: ClueId, candid
     val clues = candidate.toClueConstructors(clueId)
 
     return clues.fold(crossnumber) { currentCrossnumber, (clueId, clueConstructor) ->
-        addClue(currentCrossnumber, ClueId.fromString(clueId), clueConstructor)
+        currentCrossnumber.addClue(ClueId.fromString(clueId), clueConstructor)
     }
-}
-
-private fun addClue(crossnumber: Crossnumber, clueId: ClueId, clueConstructor: ClueConstructor): Crossnumber {
-    val current = crossnumber.partialSolutions().getValue(clueId)
-    val new = current.copy(clue = current.clue + clueConstructor)
-    return crossnumber.replaceSolution(clueId, new)
 }
 
 private val mangledClues = mapOf(
@@ -203,17 +198,6 @@ private fun computeDivideOptions(number: Long, clueIds: List<ClueId>) =
     clueIds.map {
         ClueCandidate(number * it.number, Operation.DIVIDE, it)
     }
-
-private enum class Operation(
-    val desc: String,
-    val estimateFn: (Long, Long) -> Long,
-    val fn: (Long, Long) -> Long? = estimateFn
-) {
-    PLUS("+", Long::plus),
-    MINUS("-", Long::minus),
-    MULTIPLY("×", Long::times),
-    DIVIDE("÷", Long::div, ::wholeDiv);
-}
 
 private data class ClueCandidate(val a: Long, val op: Operation, val other: ClueId) {
     override fun toString() = "$a ${op.desc} $other"

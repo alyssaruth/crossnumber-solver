@@ -1,5 +1,6 @@
 package puzzles
 
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 
@@ -119,5 +120,11 @@ class PuzzleTests {
     @Test
     fun `Crossnumber 23`() {
         CROSSNUMBER_23.solve().digitsFromRow(6)?.joinToString("") shouldBe "7169052483"
+    }
+
+    @Test
+    fun `Crossnumber 24`() {
+        // TODO - Replace with actual answer when competition ends
+        solveCrossnumber24().shouldNotBeNull()
     }
 }
