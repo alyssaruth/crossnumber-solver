@@ -1,9 +1,5 @@
 package puzzles
 
-import logging.completionString
-import logging.green
-import logging.printLoopBanner
-import logging.red
 import maths.areAnagrams
 import maths.isCube
 import maths.isEven
@@ -17,8 +13,8 @@ import maths.longDigits
 import solver.ClueConstructor
 import solver.ClueId
 import solver.Crossnumber
+import solver.IMetaSolveState
 import solver.Orientation
-import solver.PartialSolution
 import solver.clue.isAnagramOf
 import solver.clue.isEqualTo
 import solver.clue.isLessThan
@@ -30,6 +26,7 @@ import solver.clue.simpleClue
 import solver.clue.singleReference
 import solver.clueMap
 import solver.factoryCrossnumber
+import solver.solveMetaCrossnumber
 
 /**
  * https://chalkdustmagazine.com/regulars/crossnumber/prize-crossnumber-issue-12/
@@ -115,81 +112,58 @@ private val clueMap = clueMap(
 
 val CROSSNUMBER_14 = factoryCrossnumber(grid, clueMap, skipSymmetryCheck = true)
 
-data class SolveState(
-    val crossnumber: Crossnumber,
-    val unplacedAcrossClues: List<ClueConstructor>,
-    val matchedSolutions: List<ClueId>
-)
+private data class Crossnumber14State(val unplacedAcrossClues: List<ClueConstructor>, val matchedSolutions: List<ClueId>): IMetaSolveState<Crossnumber14State> {
+    override fun refine(crossnumber: Crossnumber): Pair<Crossnumber14State, List<Pair<ClueId, ClueConstructor>>> {
+        val cluesWithOneSolution = placeCluesWithOnlyOneSolution(crossnumber)
+        val updatedState = update(cluesWithOneSolution)
+        val solutionsWithOneClue = updatedState.placeSolutionsWithOnlyOneClue(crossnumber)
 
-fun solveCrossnumber14() = solve()
-
-private tailrec fun solve(
-    solveState: SolveState = SolveState(CROSSNUMBER_14, acrossClues, emptyList()),
-    pass: Int = 1
-): Crossnumber {
-    solveState.crossnumber.printLoopBanner(pass)
-    val newSolveState = solveState.copy(crossnumber = solveState.crossnumber.solve(log = false))
-    if (newSolveState.crossnumber.isSolved()) {
-        return newSolveState.crossnumber
+        return updatedState.update(solutionsWithOneClue) to (cluesWithOneSolution + solutionsWithOneClue).toList()
     }
 
-    println(newSolveState.crossnumber.completionString())
-    println("----------------------")
-    println(newSolveState.crossnumber.substituteKnownDigits().prettyString())
-    println("----------------------")
-    println("Attempting to match up across clues...")
+    private fun update(matched: Map<ClueId, ClueConstructor>) = copy(
+        unplacedAcrossClues = unplacedAcrossClues - matched.values,
+        matchedSolutions = matchedSolutions + matched.keys
+    )
 
-    val nextSolveState = newSolveState.placeCluesWithOnlyOneSolution().placeSolutionsWithOnlyOneClue()
-    if (newSolveState == nextSolveState) {
-        println("Failed to place any across clues, ${newSolveState.unplacedAcrossClues.size} still left :(".red())
-        return newSolveState.crossnumber
+    override fun dumpFailureInfo() {
+        unplacedAcrossClues.forEach(::println)
     }
 
-    return solve(nextSolveState, pass + 1)
+    override fun unsolvedCount() = unplacedAcrossClues.size
 }
 
-private fun SolveState.placeCluesWithOnlyOneSolution(): SolveState =
-    unplacedAcrossClues.fold(this) { currentState, clueConstructor ->
-        val currentCrossnumber = currentState.crossnumber
-        val clue = clueConstructor(currentCrossnumber)
-        val viableSolutions =
-            getAcrossSolutionsWithNoClues(currentState).filter { it.value.possibilities.any(clue::check) }
-        if (viableSolutions.size > 1) {
-            currentState
-        } else {
-            val (clueId, cluelessSolution) = viableSolutions.entries.first()
-            currentState.matchClueWithSolution(clueId, cluelessSolution, clueConstructor)
-        }
-    }
+fun solveCrossnumber14() = solveMetaCrossnumber(CROSSNUMBER_14, Crossnumber14State(acrossClues, emptyList())).first
 
-private fun SolveState.placeSolutionsWithOnlyOneClue(): SolveState =
-    getAcrossSolutionsWithNoClues(this).entries.fold(this) { currentState, (clueId, soln) ->
+private fun Crossnumber14State.placeCluesWithOnlyOneSolution(crossnumber: Crossnumber): Map<ClueId, ClueConstructor> =
+    unplacedAcrossClues.mapNotNull { clueConstructor ->
+        val clue = clueConstructor(crossnumber)
+        val viableSolutions =
+            crossnumber.getAcrossSolutionsWithNoClues(this).filter { it.value.possibilities.any(clue::check) }
+        if (viableSolutions.size > 1) {
+            null
+        } else {
+            val (clueId, _) = viableSolutions.entries.first()
+            println("Assigned $clueId")
+            clueId to clueConstructor
+        }
+    }.toMap()
+
+private fun Crossnumber14State.placeSolutionsWithOnlyOneClue(crossnumber: Crossnumber): Map<ClueId, ClueConstructor> =
+    crossnumber.getAcrossSolutionsWithNoClues(this).entries.mapNotNull { (clueId, soln) ->
         val viableClues =
-            currentState.unplacedAcrossClues.filter { soln.possibilities.any(it(currentState.crossnumber)::check) }
+            unplacedAcrossClues.filter { soln.possibilities.any(it(crossnumber)::check) }
                 .distinct()
         if (viableClues.size > 1) {
-            currentState
+            null
         } else {
-            val clue = viableClues.first()
-            currentState.matchClueWithSolution(clueId, soln, clue)
+            println("Assigned $clueId")
+            clueId to viableClues.first()
         }
-    }
+    }.toMap()
 
-private fun SolveState.matchClueWithSolution(
-    clueId: ClueId,
-    solution: PartialSolution,
-    clueConstructor: ClueConstructor
-): SolveState {
-    val newCrossnumber = crossnumber.replaceSolution(clueId, solution.copy(clue = clueConstructor))
-    val newUnplacedClues = unplacedAcrossClues - clueConstructor
-    val newMatchedClueIds = matchedSolutions + clueId
-    println("${clueConstructor(newCrossnumber).javaClass.simpleName} -> $clueId".green())
-    return SolveState(newCrossnumber, newUnplacedClues, newMatchedClueIds)
-}
-
-private fun getAcrossSolutionsWithNoClues(state: SolveState) =
-    state.crossnumber
-        .partialSolutions()
+private fun Crossnumber.getAcrossSolutionsWithNoClues(state: Crossnumber14State) =
+    partialSolutions()
         .filterKeys { it.orientation == Orientation.ACROSS && !state.matchedSolutions.contains(it) }
 
 

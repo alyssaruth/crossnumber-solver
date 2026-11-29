@@ -42,7 +42,7 @@ data class Crossnumber(
         if (newCrossnumber.isSolved()) {
             if (log) {
                 println("------------------------------------------")
-                println(newCrossnumber.substituteKnownDigits().prettyString())
+                newCrossnumber.printGridState()
                 println("------------------------------------------")
                 println("Time elapsed: ${(System.currentTimeMillis() - creationTime) / 1000}s")
             }
@@ -54,6 +54,10 @@ data class Crossnumber(
         } else {
             newCrossnumber.copy(loopThreshold = baseLoopThreshold).solve(pass + 1, log)
         }
+    }
+
+    fun printGridState() {
+        println(substituteKnownDigits().prettyString())
     }
 
     private fun applyDigitReducers(log: Boolean): Crossnumber {

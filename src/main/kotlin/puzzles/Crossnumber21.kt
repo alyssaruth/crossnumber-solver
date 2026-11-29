@@ -1,59 +1,41 @@
 package puzzles
 
-import logging.completionString
-import logging.dumpFailureInfo
 import maths.Operation
 import maths.isMultipleOf
-import maths.wholeDiv
 import solver.ClueConstructor
 import solver.ClueId
 import solver.Crossnumber
+import solver.IMetaSolveState
 import solver.Orientation
-import solver.clue.plus
 import solver.clue.singleReference
 import solver.factoryCrossnumber
+import solver.solveMetaCrossnumber
 
 /**
  * https://chalkdustmagazine.com/regulars/crossnumber/prize-crossnumber-issue-21/
  */
 fun solveCrossnumber21(): Crossnumber {
     val potentialClues = mangledClues.mapValues { (_, mangled) -> computeOptions(CROSSNUMBER_21, mangled) }
-    return CROSSNUMBER_21.solve(potentialClues)
+    return solveMetaCrossnumber(CROSSNUMBER_21, Crossnumber21State(potentialClues)).first
 }
 
-private tailrec fun Crossnumber.solve(potentialClues: Map<ClueId, List<ClueCandidate>>): Crossnumber {
-    val crossnumber = this.solve(log = false)
-    println(crossnumber.completionString())
-    val filteredClues = filterOptions(crossnumber, potentialClues)
-    val cluesToSubstitute = filteredClues.filter { it.value.size == 1 }
+private data class Crossnumber21State(val potentialClues: Map<ClueId, List<ClueCandidate>>): IMetaSolveState<Crossnumber21State> {
+    override fun refine(crossnumber: Crossnumber): Pair<Crossnumber21State, List<Pair<ClueId, ClueConstructor>>> {
+        val filteredClues = filterOptions(crossnumber, potentialClues)
+        val cluesToSubstitute = filteredClues.filter { it.value.size == 1 }
+        val remainingClues = filteredClues - cluesToSubstitute.keys
 
-    return if (crossnumber.isSolved()) {
-        crossnumber
-    } else if (cluesToSubstitute.isEmpty()) {
-        println("*****************************")
-        println("Failed, left with:")
-        println(filteredClues.forEach(::println))
-        crossnumber.dumpFailureInfo()
-        crossnumber
-    } else {
-        val newCrossnumber =
-            cluesToSubstitute.entries.fold(crossnumber) { currentCrossnumber, (clueId, clueCandidate) ->
-                substituteCandidate(currentCrossnumber, clueId, clueCandidate.first())
-            }
-
-        val newClues = filteredClues - cluesToSubstitute.keys
-        println("--------------------------------------------")
-        println("Substituted ${cluesToSubstitute.size} clues, ${newClues.size} remaining")
-        newCrossnumber.solve(newClues)
+        return copy(potentialClues = remainingClues) to cluesToSubstitute.flatMap { (clueId, candidates) ->
+            val candidate = candidates.first()
+            candidate.toClueConstructors(clueId)
+        }
     }
-}
 
-private fun substituteCandidate(crossnumber: Crossnumber, clueId: ClueId, candidate: ClueCandidate): Crossnumber {
-    val clues = candidate.toClueConstructors(clueId)
-
-    return clues.fold(crossnumber) { currentCrossnumber, (clueId, clueConstructor) ->
-        currentCrossnumber.addClue(ClueId.fromString(clueId), clueConstructor)
+    override fun dumpFailureInfo() {
+        println(potentialClues.forEach(::println))
     }
+
+    override fun unsolvedCount() = potentialClues.size
 }
 
 private val mangledClues = mapOf(
@@ -207,6 +189,7 @@ private data class ClueCandidate(val a: Long, val op: Operation, val other: Clue
     fun substituteValue(value: Long) = op.fn(a, value)
 
     fun toClueConstructors(clueId: ClueId) = clueId.toString().singleReference(other.toString()) { op.fn(a, it) }
+        .map { (first, second) -> ClueId.fromString(first) to second }
 }
 
 private val grid = """

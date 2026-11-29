@@ -56,7 +56,7 @@ fun Crossnumber.dumpFailureInfo() {
         println("$id: ${soln.status()}$options")
     }
     println("------------------------------------------")
-    println(substituteKnownDigits().prettyString())
+    printGridState()
     println("------------------------------------------")
     println("Time elapsed: ${(System.currentTimeMillis() - creationTime) / 1000}s")
 }

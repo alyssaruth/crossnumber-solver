@@ -1,21 +1,19 @@
 package puzzles
 
-import logging.completionString
-import logging.dumpFailureInfo
 import maths.Operation
+import solver.ClueConstructor
 import solver.ClueId
 import solver.Crossnumber
 import solver.Grid
+import solver.IMetaSolveState
 import solver.PendingSolution
 import solver.Point
 import solver.Word
 import solver.clue.emptyClue
-import solver.clue.isEqualTo
 import solver.clue.simpleClue
 import solver.initialiseDigitMap
 import solver.rangeTo
-import kotlin.collections.component1
-import kotlin.collections.component2
+import solver.solveMetaCrossnumber
 
 /**
  * https://chalkdustmagazine.com/regulars/crossnumber/prize-crossnumber-issue-24/
@@ -26,13 +24,42 @@ fun main() {
 
 private val potentialOperations = listOf('1', '2', '3', '4')
 
+private data class Crossnumber24State(
+    val candidates: Map<ClueId, List<ClueCandidate24>>,
+    val opAssignments: Map<Char, List<Operation>>
+): IMetaSolveState<Crossnumber24State> {
+    override fun refine(crossnumber: Crossnumber): Pair<Crossnumber24State, List<Pair<ClueId, ClueConstructor>>> {
+        val filteredAssignments = restrictAssignments(candidates, opAssignments)
+        val filteredCandidates = filterCandidates(crossnumber, candidates, filteredAssignments)
+
+        val updatedCandidates = filteredCandidates
+            .mapValues { (_, clueCandidates) ->
+                val options = clueCandidates.mapNotNull(ClueCandidate24::result)
+                simpleClue { options.contains(it) }
+            }.toList()
+
+        return copy(candidates = filteredCandidates.filter { it.value.size > 1 }, opAssignments = filteredAssignments) to updatedCandidates
+    }
+
+    override fun dumpFailureInfo() {
+        candidates.forEach(::println)
+        println(opAssignments)
+    }
+
+    override fun unsolvedCount() = candidates.size
+
+    companion object {
+        fun factory() = Crossnumber24State(initialCandidates(), initialOpAssignments())
+    }
+}
+
 fun solveCrossnumber24(): Long? {
-    val (opAssignments, crossnumber) = CROSSNUMBER_24.iterateCrossnumber24()
+    val (crossnumber, state) = solveMetaCrossnumber(CROSSNUMBER_24, Crossnumber24State.factory())
     val finalColumn = crossnumber.digitsFromColumn(8)!!.joinToString("")
 
     val possibilities = finalColumn
         .forEachPotentialOperation()
-        .filter { opAssignments.getValue(it.digitReplaced) == it.op }
+        .filter { state.opAssignments.getValue(it.digitReplaced).first() == it.op }
         .map { it.result }
         .distinct()
 
@@ -42,41 +69,6 @@ fun solveCrossnumber24(): Long? {
     } else {
         println(possibilities.first())
         return possibilities.first()
-    }
-}
-
-private tailrec fun Crossnumber.iterateCrossnumber24(
-    candidates: Map<ClueId, List<ClueCandidate24>> = initialCandidates(),
-    opAssignments: Map<Char, List<Operation>> = initialOpAssignments(),
-): Pair<Map<Char, Operation>, Crossnumber> {
-    val crossnumber = this.solve(log = false)
-    println(crossnumber.completionString())
-
-    val filteredAssignments = restrictAssignments(candidates, opAssignments)
-    val filteredCandidates = filterCandidates(crossnumber, candidates, filteredAssignments)
-
-    val solvedKeys = filteredCandidates.filter { (_, candidates) -> candidates.size == 1 }.keys
-
-    return if (crossnumber.isSolved()) {
-        filteredAssignments.mapValues { it.value.first() } to crossnumber
-    } else if (solvedKeys.isEmpty()) {
-        println("*****************************")
-        println("Failed, left with:")
-        println(filteredCandidates.forEach(::println))
-        println(filteredAssignments)
-        crossnumber.dumpFailureInfo()
-        filteredAssignments.mapValues { it.value.first() } to crossnumber
-    } else {
-        val newCrossnumber =
-            filteredCandidates.entries.fold(crossnumber) { currentCrossnumber, (clueId, clueCandidates) ->
-                val options = clueCandidates.map { it.result!! }
-                currentCrossnumber.addClue(clueId, simpleClue { options.contains(it) } )
-            }
-
-        val newClues = filteredCandidates - solvedKeys
-        println("--------------------------------------------")
-        println("Substituted ${solvedKeys.size} clues, ${newClues.size} remaining")
-        newCrossnumber.iterateCrossnumber24( newClues, filteredAssignments)
     }
 }
 
